@@ -10,11 +10,8 @@ By participating in this project, you agree to abide by our Code of Conduct (see
 
 ### Prerequisites
 
-- Rust 1.98.1 or newer
-- Git
-- `just` for the local check scripts (see README.md for installation)
-- Core check tools (`just deps` installs pinned Cargo tools and missing workflow tools through Homebrew; see README.md for other systems)
-- Familiarity with Cargo and Rust workspace projects
+- [rustup](https://rustup.rs/), Git, and [`just`](https://github.com/casey/just)
+- Run `just setup` to install the pinned toolchain and tools
 
 ## Development Workflow
 
@@ -45,15 +42,12 @@ Types: `feat`, `fix`, `build`, `chore`, `ci`, `docs`, `style`, `refactor`, `perf
 
 ### Rust Style
 
-Run `just check` for formatting, workspace lint inheritance, Clippy, debug tests,
-doctests, rustdoc, spelling, and unused dependencies.
-Run `just workflows` after changing workflows or shell scripts; it needs
-actionlint and ShellCheck, included in the default `just deps` setup (see README.md).
-Use `just fmt` to apply formatting and `just test-all` to include release tests.
-These checks do not require the optional coverage or release tools.
+Run `just check` before opening a pull request; it runs the same checks as CI.
+Use `just format-fix` to apply formatting. `just lint`, `just test`, and
+`just work` accept a crate name to focus on one crate.
 
 The lint policy in `Cargo.toml` applies through `[lints] workspace = true` in
-every crate. `cargo-workspace-lints` checks that inheritance locally and in CI.
+every crate; crates created with `just create-crate` include it.
 
 | Checks | Purpose |
 | --- | --- |
@@ -81,7 +75,7 @@ Tests may use `expect`/`unwrap` for setup failures, as configured in `clippy.tom
 Public APIs should include error behavior and executable documentation examples.
 
 - Follow the official [Rust Style Guide](https://doc.rust-lang.org/nightly/style-guide/)
-- Check formatting (`just format`); apply formatting with `cargo fmt --all`
+- Check formatting (`just format`); apply formatting with `just format-fix`
 - Pass all lints (`just lint`)
 - Write idiomatic Rust code
 
@@ -101,13 +95,11 @@ Public APIs should include error behavior and executable documentation examples.
 
 ## Workspace Structure
 
-This project uses a Cargo workspace. When adding new crates:
-
-1. Add the crate directory to the workspace in the root `Cargo.toml`
-2. Ensure consistent versioning across workspace members
-3. Use workspace dependencies where appropriate
-4. Inherit workspace lints with `[lints] workspace = true` and package publishing
-   policy with `publish.workspace = true` under `[package]`
+This project uses a Cargo workspace. Every directory in `crates/` is a member.
+Create new crates with `just create-crate <name>`, which copies
+`crate-template/` into `crates/<name>` with workspace lints, shared package
+metadata, tests, and a benchmark already configured. Use workspace dependencies where appropriate. Crates are versioned
+and released independently by release-plz.
 
 ## Pull Requests
 

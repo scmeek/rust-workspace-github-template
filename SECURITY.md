@@ -55,7 +55,7 @@ Currently, we do not have a bug bounty program. However, we deeply appreciate th
 We use `cargo-deny` in CI to check dependency advisories, licenses, bans, and sources against `deny.toml`. You can also run it locally:
 
 ```bash
-just deps
+just setup
 just audit
 ```
 

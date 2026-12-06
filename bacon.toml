@@ -1,0 +1,8 @@
+#:schema https://dystroy.org/bacon/.bacon.schema.json
+
+# Built-in jobs are used as-is: https://dystroy.org/bacon/config/
+default_job = "clippy-all"
+
+[keybindings]
+c = "job:clippy-all"
+n = "job:nextest"

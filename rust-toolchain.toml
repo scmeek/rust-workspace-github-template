@@ -1,4 +1,5 @@
 [toolchain]
-channel = "1.99.1"
+# Pinned nightly: enables cargo-careful (rust-src) and Miri for every test run.
+channel = "nightly-2026-12-05"
 profile = "minimal"
-components = ["clippy", "llvm-tools-preview", "rustfmt", "rust-analyzer"]
+components = ["clippy", "llvm-tools-preview", "miri", "rust-analyzer", "rust-src", "rustfmt"]

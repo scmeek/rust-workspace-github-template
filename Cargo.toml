@@ -1,22 +1,23 @@
 [workspace]
 resolver = "3"
-members = ["crates/template_bin", "crates/template_lib"]
+# Create crates with `just create-crate <name>`; see crate-template/.
+members = ["crates/*"]
 
 [workspace.package]
 description = "A minimal Rust workspace with a library and command-line application"
 edition = "2024"
-# MSRV also in .github/workflows.msrv.yml
-rust-version = "1.86"
 
 license-file = "LICENSE"
 repository = "https://github.com/scmeek/rust-workspace-github-template"
 
 publish = false
 
-[workspace.dependencies]
-template_lib = { path = "crates/template_lib" }
+# Skip debuginfo for dependencies: faster debug builds and a smaller target/.
+[profile.dev.package."*"]
+debug = false
 
-criterion = { version = "0.8", features = ["html_reports"] } # Benchmarks
+[workspace.dependencies]
+divan = "0.1" # Benchmarks
 
 # -- Lints --
 

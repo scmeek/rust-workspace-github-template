@@ -1,0 +1,4 @@
+[template]
+ignore = [".DS_Store"]
+# Generate into the existing workspace repository, never a nested Git repository.
+vcs = "None"

@@ -1,108 +1,104 @@
 set quiet
 
-export PROJECT_ROOT := justfile_directory()
-export SCRIPTS_DIR := PROJECT_ROOT / "scripts"
+export PATH := env("CARGO_HOME", home_directory() / ".cargo") / "bin" + (if os_family() == "windows" { ";" } else { ":" }) + env("PATH")
 
-# Display available recipes
+# Pinned Cargo tools; CI installs them with `just setup` too.
+cargo_tools := "bacon@3.26.0 cargo-careful@0.4.10 cargo-deny@0.22.3 cargo-generate@0.26.0 cargo-llvm-cov@0.9.3 cargo-machete@0.10.1 cargo-mutants@27.1.0 cargo-nextest@0.9.152 cargo-semver-checks@0.52.0 typos-cli@1.53.0 zizmor@1.33.1"
+
+# display available recipes
 help:
-    @just --list
+    just --list
 
-alias h := help
-alias a := audit
-alias d := docs
+alias c := check
 alias f := format
+alias ff := format-fix
 alias l := lint
 alias t := test
-alias v := version
-alias b := build
+alias w := work
 
-# Run routine Rust, spelling, and unused dependency checks
-check: format lint test docs spelling unused
+# install the pinned toolchain and the cargo tools used by these recipes
+setup:
+    rustup toolchain install
+    if command -v cargo-binstall >/dev/null; then cargo binstall -y --locked {{cargo_tools}}; else cargo install --locked {{cargo_tools}}; fi
 
-# Apply formatting
-fmt:
+# run everything CI runs
+check: format lint docs test spelling unused audit workflows
+
+# create a crate in crates/ from crate-template/
+create-crate name:
+    cargo generate --path crate-template --destination crates --name {{quote(name)}}
+    cargo update --workspace
+
+# watch the workspace or one crate with bacon
+work crate="":
+    bacon {{ if crate == "" { "" } else { "--project " + quote("crates" / crate) } }}
+
+# check formatting
+format:
+    cargo fmt --all --check
+
+# apply formatting
+format-fix:
     cargo fmt --all
 
-# Attach git hooks
-hooks:
-    "$SCRIPTS_DIR/hooks.sh"
+# lint the workspace or one crate
+lint crate="":
+    cargo clippy --locked {{ if crate == "" { "--workspace" } else { "--package " + quote(crate) } }} --all-targets --all-features -- -D warnings
 
-# Install development tools: core (default), checks, bench, release, ci, deep, or all
-deps group="core":
-    "$SCRIPTS_DIR/dependencies.sh" {{quote(group)}}
+# test the workspace or one crate with extra runtime checks (cargo-careful)
+test crate="":
+    cargo careful nextest run --locked {{ if crate == "" { "--workspace" } else { "--package " + quote(crate) } }} --all-targets --all-features --no-tests=pass
+    cargo careful test --locked {{ if crate == "" { "--workspace" } else { "--package " + quote(crate) } }} --all-features --doc
 
-# Diagnose local tool availability and pinned versions without installing anything
-doctor:
-    "$SCRIPTS_DIR/doctor.sh"
-
-# Check dependency advisories, licenses, bans, and sources
-audit:
-    "$SCRIPTS_DIR/audit.sh"
-
-# Generate documentation
+# generate documentation, treating rustdoc warnings as errors
 docs:
-    "$SCRIPTS_DIR/documentation-generate.sh"
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --all-features
 
-# Check formatting
-format:
-    "$SCRIPTS_DIR/format-check.sh"
-
-# Check lints
-lint:
-    "$SCRIPTS_DIR/lint-check.sh"
-
-# Run tests and doctests (debug build)
-test:
-    SKIP_RELEASE_TEST=true "$SCRIPTS_DIR/test.sh"
-
-# Run all tests (include release build)
-test-all:
-    "$SCRIPTS_DIR/test.sh"
-
-# Check dependency licenses
-licenses:
-    "$SCRIPTS_DIR/audit.sh" licenses
-
-# Check semantic versioning
-version baseline="origin/main":
-    "$SCRIPTS_DIR/version-check.sh" {{quote(baseline)}}
-
-# Build all workspace crates
-build:
-    cargo build --locked --workspace
-
-# Collect coverage (requires cargo-llvm-cov and llvm-tools-preview)
-coverage:
-    cargo llvm-cov --locked --workspace --all-features --all-targets
-
-# Run benchmarks
-bench:
-    "$SCRIPTS_DIR/benchmark.sh"
-
-# Check GitHub Actions and shell scripts (requires actionlint and ShellCheck)
-workflows:
-    sh "$SCRIPTS_DIR/workflow-check.sh"
-
-# Check documentation and source spelling
+# check documentation and source spelling
 spelling:
     typos --hidden
 
-# Quickly find unused dependencies without compiling
+# quickly find unused dependencies without compiling
 unused:
     cargo machete
 
-# Compiler-based unused dependency analysis (requires nightly and deps deep)
-udeps:
-    cargo +nightly udeps --locked --workspace --all-targets --all-features
+# check dependency advisories, licenses, bans, and sources
+audit:
+    cargo deny --locked check
 
-# Evaluate test effectiveness (requires deps deep; results in mutants.out)
-mutants:
-    sh "$SCRIPTS_DIR/mutants.sh"
+# audit GitHub Actions workflows for security issues
+workflows:
+    zizmor .github
 
-# Interpret library and binary tests for undefined behavior (requires nightly Miri)
+# check library APIs for breaking changes since a baseline revision
+semver baseline="origin/main":
+    #!/usr/bin/env sh
+    set -eu
+    # --workspace skips unpublished crates, and crates new since the baseline
+    # make it error, so select each library crate that exists at the baseline.
+    set --
+    for manifest in crates/*/Cargo.toml; do
+        dir=${manifest%/Cargo.toml}
+        if [ -f "$dir/src/lib.rs" ] && git cat-file -e {{quote(baseline)}}":$dir/src/lib.rs" 2>/dev/null; then
+            set -- "$@" --package "$(sed -n 's/^name = "\(.*\)"$/\1/p' "$manifest" | head -n 1)"
+        fi
+    done
+    if [ "$#" -gt 0 ]; then
+        cargo semver-checks "$@" --baseline-rev {{quote(baseline)}}
+    fi
+
+# collect test coverage
+coverage:
+    cargo llvm-cov nextest --locked --workspace --all-targets --all-features
+
+# benchmark the workspace or one crate
+bench crate="":
+    cargo bench --locked {{ if crate == "" { "--workspace" } else { "--package " + quote(crate) } }} --benches
+
+# detect undefined behavior with Miri (slow; most useful once unsafe code exists)
 miri:
-    cargo +nightly miri test --locked --workspace --lib --bins
+    cargo miri nextest run --locked --workspace --lib --bins
 
-# Run tests with extra runtime checks (requires deps deep and nightly rust-src)
-careful:
-    sh "$SCRIPTS_DIR/careful.sh"
+# check that tests catch source changes (slow; results in mutants.out/)
+mutants:
+    cargo mutants --workspace --test-tool nextest --cargo-arg=--locked
