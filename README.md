@@ -78,8 +78,9 @@ deliberately and fix any new lints in the same change.
 7. Docs (optional): `documentation-generate.yml` publishes rustdoc to a
    `gh-pages` branch. Point Settings → Pages at that branch, or delete the workflow.
 8. GitHub settings:
-   - Pull requests: allow only squash merging, with the PR title as the commit
-     message; automatically delete head branches.
+   - Pull requests: allow only squash merging, with the default commit message
+     set to **Pull request title** (the PR title check relies on this);
+     automatically delete head branches.
    - Default branch ruleset: require a pull request, code owner review, linear
      history, up-to-date branches, and these status checks: **Check
      (ubuntu-latest)**, **Check (macos-latest)**, **Check (windows-latest)**,
@@ -92,8 +93,7 @@ deliberately and fix any new lints in the same change.
 PRs are squash-merged, so each PR title becomes the commit on `main` that
 release-plz reads, and must follow Conventional Commits (for example
 `feat(parser): add streaming mode` or `fix!: change output format`). The **PR
-title** workflow checks it, and also the commit message on single-commit PRs,
-since GitHub suggests that message instead of the title when squashing.
+title** workflow checks it.
 
 The same workflow runs `just semver` against the PR's base commit and fails if
 a library API breaks while the title lacks `!` (for example `feat!: ...`), so
