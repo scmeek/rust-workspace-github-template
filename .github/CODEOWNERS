@@ -31,4 +31,4 @@
 # release-plz.toml @username
 
 # Scripts and Tooling
-# /scripts/ @username
+# justfile @username
