@@ -4,6 +4,8 @@ publish = false
 # Version and release private crates using Git tags instead of crates.io.
 git_only = true
 git_tag_name = "{{ package }}-v{{ version }}"
+# Only tag/release when a release-plz PR is merged, not on every push to main.
+release_always = false
 
 # Each crate's changelog defaults to CHANGELOG.md in its own directory, so
 # crates created with `just create-crate` need no entries here.
